@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geometry Dash - 自訂音樂與終極特關版</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&display=swap');
+        
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #05050b;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 幾何衝刺經典發光霓虹特效 */
+        .neon-text {
+            text-shadow: 0 0 10px rgba(0, 255, 242, 0.8), 0 0 20px rgba(0, 255, 242, 0.5);
+        }
+        .neon-border {
+            box-shadow: 0 0 15px rgba(0, 255, 242, 0.4);
+        }
+        .neon-btn-green {
+            box-shadow: 0 0 15px rgba(52, 211, 153, 0.4);
+        }
+        .neon-btn-yellow {
+            box-shadow: 0 0 15px rgba(251, 191, 36, 0.4);
+        }
+        .neon-btn-red {
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+        }
+
+        /* 隱藏滾動條 */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+        
+        /* 編輯器網格背景 */
+        .editor-grid {
+            background-size: 40px 40px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+        }
+
+        canvas {
+            image-rendering: pixelated;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col items-center justify-center p-0 m-0">
+
+    <!-- 遊戲主容器 -->
+    <div id="game-container" class="relative w-full h-full max-w-5xl max-h-[600px] bg-[#0c0d14] rounded-none md:rounded-2xl overflow-hidden neon-border border border-cyan-500/30 flex flex-col">
+        
+        <!-- ================= 主選單 UI ================= -->
+        <div id="main-menu" class="absolute inset-0 z-30 flex flex-col items-center justify-between py-4 md:py-6 bg-gradient-to-b from-[#111324] to-[#07080e] overflow-y-auto">
+            <!-- 裝飾用霓虹背景 -->
+            <div class="absolute top-10 left-10 w-32 h-32 bg-cyan-500/10 rounded-full blur-3xl animate-pulse"></div>
+            <div class="absolute bottom-10 right-10 w-40 h-40 bg-purple-500/10 rounded-full blur-3xl animate-pulse"></div>
+            
+            <!-- 遊戲標題 -->
+            <div class="text-center mt-2 z-10">
+                <h1 class="text-4xl md:text-5xl font-black tracking-wider text-white italic select-none leading-none">
+                    GEOMETRY<br>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 neon-text text-5xl md:text-6xl">DASH</span>
+                </h1>
+                <span class="text-[10px] md:text-xs block text-cyan-400 tracking-widest mt-1 font-bold">MUSIC STUDIO & TIMED LEVELS REMAKE</span>
+            </div>
+
+            <!-- 音樂控制與搜尋模組 -->
+            <div class="w-full max-w-3xl px-6 grid grid-cols-1 md:grid-cols-2 gap-4 z-10 my-2">
+                <!-- 左側：音樂搜尋與載入 -->
+                <div class="bg-black/40 border border-white/10 rounded-xl p-3 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-white text-xs font-bold mb-2 flex items-center justify-between">
+                            <span><i class="fa-solid fa-music text-cyan-400 mr-1.5"></i>音樂搜尋與設定</span>
+                            <span id="current-bgm-status" class="text-[10px] text-emerald-400 font-semibold">系統合成音發聲中</span>
+                        </h3>
+                        
+                        <!-- 搜尋輸入框 -->
+                        <div class="relative mb-2">
+                            <input type="text" id="music-search" placeholder="搜尋內建音樂類型 (例: 電音, 晶片)..." class="w-full bg-gray-900/80 border border-white/20 rounded-lg py-1 px-3 pl-8 text-xs text-white focus:outline-none focus:border-cyan-400 transition">
+                            <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2 text-gray-500 text-[10px]"></i>
+                        </div>
+
+                        <!-- 搜尋結果/音樂庫清單 -->
+                        <div id="music-list" class="max-h-[85px] overflow-y-auto space-y-1 pr-1 text-xs">
+                            <!-- 由 JS 動態生成 -->
+                        </div>
+                    </div>
+
+                    <!-- 本地自訂音樂上傳 -->
+                    <div class="mt-2 pt-2 border-t border-white/5 flex items-center justify-between">
+                        <label class="text-[10px] text-gray-400">載入背景音樂 (MP3/WAV)：</label>
+                        <input type="file" id="local-audio-file" accept="audio/*" class="hidden">
+                        <button onclick="document.getElementById('local-audio-file').click()" class="bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-[10px] px-3 py-1.5 rounded-lg transition active:scale-95 flex items-center gap-1">
+                            <i class="fa-solid fa-upload"></i> 上傳音樂檔
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 右側：關卡選擇區塊 (升級至 6 大關) -->
+                <div class="bg-black/40 border border-white/10 rounded-xl p-3 flex flex-col">
+                    <h3 class="text-white text-xs font-bold mb-2"><i class="fa-solid fa-map text-cyan-400 mr-1.5"></i>選擇挑戰關卡</h3>
+                    <div id="level-grid-container" class="grid grid-cols-2 gap-2 max-h-[145px] overflow-y-auto pr-1">
+                        <!-- 關卡按鈕由 JS 動態生成 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 主選單按鈕組 -->
+            <div class="flex flex-col md:flex-row gap-3 z-10 w-full px-6 justify-center max-w-sm">
+                <button id="btn-play" class="w-full py-3.5 bg-gradient-to-r from-emerald-400 to-green-500 hover:from-emerald-500 hover:to-green-600 text-white font-extrabold text-lg rounded-xl transform transition hover:scale-102 active:scale-95 neon-btn-green flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play text-xl"></i> 開始遊玩
+                </button>
+                <button id="btn-editor" class="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white font-extrabold text-lg rounded-xl transform transition hover:scale-102 active:scale-95 neon-border flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-wrench text-xl"></i> 關卡編輯器
+                </button>
+            </div>
+
+            <!-- 底部控制說明 -->
+            <div class="text-center text-gray-400 text-[10px] md:text-xs px-6 mt-2 z-10">
+                <p class="mb-1"><span class="text-cyan-400 font-bold">【控制方式】</span> 點擊畫面、按 <span class="bg-gray-800 text-white px-1.5 py-0.5 rounded text-[10px] font-mono">空白鍵</span> 或 <span class="bg-gray-800 text-white px-1.5 py-0.5 rounded text-[10px] font-mono">↑ 鍵</span> 來跳躍/上升 (支援五連跳)</p>
+                <div class="flex justify-center gap-4 text-[9px] text-gray-500 mt-0.5">
+                    <span><i class="fa-solid fa-gem text-emerald-400 mr-1"></i> P 鍵：練習模式</span>
+                    <span><i class="fa-solid fa-map-pin text-amber-400 mr-1"></i> Z/X 鍵：放置/刪除檢查點</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= 遊戲 HUD (頂部狀態列) ================= -->
+        <div id="game-hud" class="absolute top-0 left-0 right-0 p-4 z-20 flex justify-between items-center pointer-events-none opacity-0 transition-opacity duration-300">
+            <!-- 左上角：模式與進度 -->
+            <div class="flex items-center gap-3">
+                <button id="hud-btn-menu" class="pointer-events-auto bg-black/60 hover:bg-black/80 text-white w-10 h-10 rounded-xl flex items-center justify-center transition active:scale-95 border border-white/10">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <div class="bg-black/60 px-3 py-1 rounded-xl border border-white/10 text-white font-bold flex flex-col md:flex-row md:items-center gap-1">
+                    <span id="hud-mode-icon" class="text-cyan-400"><i class="fa-solid fa-cube"></i></span>
+                    <span id="hud-level-indicator" class="text-[10px] text-yellow-400 border-b md:border-b-0 md:border-r border-white/20 pr-1 mr-1">關卡 1</span>
+                    <span id="hud-mode-text" class="text-[9px] uppercase tracking-wider">五段跳方塊</span>
+                </div>
+            </div>
+
+            <!-- 正上方：百分比進度條與限時倒數計時器 (限時關卡專用) -->
+            <div class="absolute left-1/2 -translate-x-1/2 flex flex-col items-center w-1/3 max-w-[200px]">
+                <div class="flex items-center gap-2 mb-0.5">
+                    <span id="hud-progress-text" class="text-white font-extrabold text-sm md:text-base select-none tracking-widest drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">0%</span>
+                    <!-- 倒數計時器 -->
+                    <span id="hud-timer-badge" class="hidden bg-red-600/80 px-2 py-0.5 rounded text-[10px] text-white font-bold animate-pulse flex items-center gap-1">
+                        <i class="fa-solid fa-stopwatch"></i> <span id="hud-timer-text">30.0s</span>
+                    </span>
+                </div>
+                <div class="w-full bg-gray-800/80 h-1.5 rounded-full overflow-hidden border border-white/10">
+                    <div id="hud-progress-bar" class="bg-gradient-to-r from-cyan-400 to-blue-500 h-full w-0 transition-all duration-75"></div>
+                </div>
+            </div>
+
+            <!-- 右上角：練習模式開關 & 統計 -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <div class="bg-black/60 px-3 py-1.5 rounded-xl border border-white/10 text-white text-xs font-bold flex items-center gap-2">
+                    <span>嘗試：<span id="hud-attempt-count" class="text-yellow-400">1</span></span>
+                </div>
+                <!-- 練習模式切換 -->
+                <button id="hud-btn-practice" class="bg-black/60 hover:bg-black/80 text-gray-400 hover:text-white px-3 py-1.5 rounded-xl border border-white/10 text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+                    <div id="practice-indicator" class="w-2.5 h-2.5 rounded-full bg-gray-500"></div>
+                    <span>練習 (P)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 練習模式快捷操作列 -->
+        <div id="practice-controls" class="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex gap-3 pointer-events-none opacity-0 transition-opacity duration-300">
+            <button id="btn-place-checkpoint" class="pointer-events-auto bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 transition active:scale-95 neon-btn-green">
+                <i class="fa-solid fa-gem text-sm"></i> 放置點 (Z)
+            </button>
+            <button id="btn-delete-checkpoint" class="pointer-events-auto bg-red-500 hover:bg-red-600 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 transition active:scale-95">
+                <i class="fa-solid fa-trash-can text-sm"></i> 刪除點 (X)
+            </button>
+        </div>
+
+        <!-- ================= 遊戲畫布 ================= -->
+        <canvas id="game-canvas" class="w-full h-full flex-grow block bg-[#0a0a12]"></canvas>
+
+        <!-- ================= 關卡編輯器 UI 控制面板 ================= -->
+        <div id="editor-panel" class="absolute bottom-0 left-0 right-0 bg-[#0c0d15]/95 border-t border-cyan-500/30 p-3 z-30 flex-col gap-3 hidden">
+            <!-- 第一排：編輯器工具 -->
+            <div class="flex flex-wrap justify-between items-center gap-2">
+                <div class="flex items-center gap-2">
+                    <button id="editor-btn-back" class="bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                        <i class="fa-solid fa-arrow-left mr-1"></i> 返回主選單
+                    </button>
+                    <button id="editor-btn-test" class="bg-gradient-to-r from-emerald-400 to-green-500 hover:from-emerald-500 hover:to-green-600 text-white px-4 py-1.5 rounded-lg text-xs font-bold transition neon-btn-green flex items-center gap-1">
+                        <i class="fa-solid fa-circle-play text-sm"></i> 測試遊玩
+                    </button>
+                    <button id="editor-btn-clear" class="bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                        清空畫布
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button id="editor-btn-export" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                        匯出地圖代碼
+                    </button>
+                    <button id="editor-btn-import" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                        匯入地圖代碼
+                    </button>
+                </div>
+            </div>
+
+            <!-- 第二排：筆刷物件選擇 -->
+            <div class="flex flex-col gap-1">
+                <span class="text-xs text-cyan-400 font-bold uppercase tracking-wider">選擇放置物件</span>
+                <div id="brush-selectors" class="flex gap-2 overflow-x-auto py-1">
+                    <!-- 物件按鈕由 JS 動態生成 -->
+                </div>
+            </div>
+            
+            <!-- 提示說明 -->
+            <div class="text-[10px] text-gray-500 flex justify-between items-center px-1">
+                <span>操作：點擊或拖曳放置，右鍵或 Shift+點擊可擦除。</span>
+                <span>網格大小：40x40 像素</span>
+            </div>
+        </div>
+
+        <!-- ================= 通過/死亡 彈出視窗 UI ================= -->
+        <div id="game-overlay" class="absolute inset-0 z-40 bg-black/75 flex-col items-center justify-center p-6 hidden">
+            <!-- 死亡/通關大字 -->
+            <h2 id="overlay-title" class="text-5xl font-black italic tracking-wider text-white select-none text-center mb-6">LEVEL COMPLETE!</h2>
+            
+            <!-- 統計數據 -->
+            <div class="bg-gray-900/80 border border-white/10 rounded-2xl p-6 w-full max-w-sm mb-6 text-center">
+                <p class="text-gray-400 mb-1">本次進度</p>
+                <p id="overlay-progress" class="text-4xl font-black text-cyan-400 mb-4">100%</p>
+                <p id="overlay-sub-message" class="text-xs text-red-400 mb-2 hidden font-bold animate-pulse">⏰ 超時爆破死亡！</p>
+                <div class="flex justify-around text-sm text-gray-400 border-t border-white/5 pt-4">
+                    <div>
+                        <span class="block text-xs text-gray-500">嘗試次數</span>
+                        <span id="overlay-attempts" class="text-white font-bold text-lg">1</span>
+                    </div>
+                    <div>
+                        <span class="block text-xs text-gray-500">所花時間</span>
+                        <span id="overlay-time" class="text-white font-bold text-lg">0.0s</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 操作按鈕 -->
+            <div class="flex gap-4">
+                <button id="overlay-btn-restart" class="px-6 py-3 bg-gradient-to-r from-emerald-400 to-green-500 hover:from-emerald-500 hover:to-green-600 text-white font-extrabold text-lg rounded-xl transition transform active:scale-95 flex items-center gap-2 neon-btn-green">
+                    <i class="fa-solid fa-rotate-left"></i> 再試一次
+                </button>
+                <button id="overlay-btn-menu" class="px-6 py-3 bg-gray-800 hover:bg-gray-700 text-white font-extrabold text-lg rounded-xl transition transform active:scale-95 flex items-center gap-2">
+                    <i class="fa-solid fa-house"></i> 回主選單
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ================= 彈出式訊息方塊 ================= -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-gray-900 border border-cyan-500/50 text-white px-5 py-3 rounded-xl shadow-2xl z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-3">
+        <i class="fa-solid fa-circle-info text-cyan-400 text-lg"></i>
+        <span id="toast-message" class="text-sm font-semibold">這是提示訊息</span>
+    </div>
+
+    <!-- 隱藏用的本機音樂播放器 -->
+    <audio id="custom-audio-player" class="hidden" loop></audio>
+
+    <script>
+        // ============================================================================
+        // 1. 全域變數、設定與常數
+        // ============================================================================
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const HUD = document.getElementById('game-hud');
+        const practiceControls = document.getElementById('practice-controls');
+        const customAudioPlayer = document.getElementById('custom-audio-player');
+        
+        // 遊戲物理與核心設定
+        const GRAVITY = 0.55;
+        const JUMP_FORCE = -8.2;
+        const SHIP_THRUST = -0.35;
+        const SHIP_GRAVITY = 0.22;
+        const HORIZONTAL_SPEED = 5.2; 
+        const GRID_SIZE = 40; 
+        
+        // 音量與音效控制
+        let audioCtx = null;
+        let bgmNode = null;
+        let isUsingCustomAudio = false;
+
+        // 應用程式狀態
+        let gameState = 'MENU'; 
+        let isPracticeMode = false;
+        let attempts = 1;
+        let gameStartTime = 0;
+        let totalElapsedPlayTime = 0;
+        let levelTimeLeft = 0; // 限時關卡計時器
+        let levelTimerInterval = null;
+
+        // 玩家狀態
+        let player = {
+            x: 100,
+            y: 300,
+            vx: HORIZONTAL_SPEED,
+            vy: 0,
+            width: 32,
+            height: 32,
+            rotation: 0,
+            mode: 'CUBE', 
+            isOnGround: false,
+            trail: [], 
+            isDead: false,
+            jumpsUsed: 0, 
+            maxJumps: 5,   
+            gravityFlipped: false // 觸發重力反轉狀態
+        };
+
+        // 練習模式下的檢查點陣列
+        let checkpoints = [];
+
+        // 粒子特效與震動
+        let particles = [];
+        let screenShake = 0;
+
+        // 地圖與相機
+        let cameraX = 0;
+        let levelLength = 5000; 
+        let activeLevelData = []; 
+        let selectedLevelIndex = 0; 
+
+        // 關卡編輯器狀態
+        let editorCameraX = 0;
+        let selectedBrush = 'BLOCK'; 
+        let editorWidth = 8000;
+        let isDrawing = false;
+        let isErasing = false;
+
+        // ============================================================================
+        // 2. 音效系統 & 音樂搜尋引擎
+        // ============================================================================
+        const MUSIC_PRESETS = [
+            { id: "synth-techno", name: "極速電音 (Cyber Techno)", tempo: 140, baseFreq: 90, type: 'sawtooth', tags: ["電音", "極速", "techno", "electronic"] },
+            { id: "synth-chiptune", name: "復古晶片 (8-Bit Chiptune)", tempo: 120, baseFreq: 130, type: 'square', tags: ["晶片", "復古", "8bit", "chiptune", "retro"] },
+            { id: "synth-ambient", name: "太空漂浮 (Space Ambient)", tempo: 90, baseFreq: 110, type: 'sine', tags: ["太空", "漂浮", "ambient", "space", "relax"] },
+            { id: "synth-bass", name: "霓虹重低音 (Neon Acid Bass)", tempo: 135, baseFreq: 80, type: 'sawtooth', tags: ["霓虹", "重低音", "bass", "neon", "acid"] },
+            { id: "synth-intense", name: "惡魔極限狂想 (Inferno Rush)", tempo: 155, baseFreq: 75, type: 'triangle', tags: ["惡魔", "極限", "狂想", "inferno", "hard", "rush"] }
+        ];
+
+        let currentMusicPreset = MUSIC_PRESETS[0];
+
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        // 音樂搜尋功能
+        const musicSearchInput = document.getElementById('music-search');
+        const musicListContainer = document.getElementById('music-list');
+
+        function renderMusicList(filterText = "") {
+            musicListContainer.innerHTML = "";
+            const filtered = MUSIC_PRESETS.filter(m => {
+                return m.name.toLowerCase().includes(filterText.toLowerCase()) || 
+                       m.tags.some(t => t.includes(filterText.toLowerCase()));
+            });
+
+            if (filtered.length === 0) {
+                musicListContainer.innerHTML = `<div class="text-gray-500 text-[10px] py-1 text-center">找不到匹配的音樂</div>`;
+                return;
+            }
+
+            filtered.forEach(m => {
+                const item = document.createElement('div');
+                const isSelected = currentMusicPreset.id === m.id && !isUsingCustomAudio;
+                item.className = `p-1.5 rounded-lg flex items-center justify-between cursor-pointer transition ${isSelected ? 'bg-cyan-950/50 border border-cyan-500/50 text-cyan-400' : 'bg-gray-900/50 hover:bg-gray-800 text-gray-300 border border-transparent'}`;
+                item.innerHTML = `
+                    <span class="font-semibold text-[11px] truncate"><i class="fa-solid fa-volume-high text-[10px] mr-1.5 opacity-75"></i>${m.name}</span>
+                    <span class="text-[9px] text-gray-500 font-mono">${m.tempo} BPM</span>
+                `;
+                item.addEventListener('click', () => {
+                    isUsingCustomAudio = false;
+                    customAudioPlayer.pause();
+                    currentMusicPreset = m;
+                    renderMusicList(musicSearchInput.value);
+                    document.getElementById('current-bgm-status').innerText = `已載入: ${m.name.split(' ')[0]}`;
+                    showToast(`已載入內建音樂: ${m.name}`);
+                    if (gameState === 'PLAYING' || gameState === 'EDIT_TESTING') {
+                        playBGM();
+                    }
+                });
+                musicListContainer.appendChild(item);
+            });
+        }
+
+        // 搜尋監聽
+        musicSearchInput.addEventListener('input', (e) => {
+            renderMusicList(e.target.value);
+        });
+
+        // 本地音樂上傳監聽
+        document.getElementById('local-audio-file').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const fileURL = URL.createObjectURL(file);
+                customAudioPlayer.src = fileURL;
+                isUsingCustomAudio = true;
+                
+                document.getElementById('current-bgm-status').innerText = `本地音樂: ${file.name.substring(0, 10)}...`;
+                showToast(`成功載入本地音樂: ${file.name}`);
+                
+                renderMusicList(musicSearchInput.value);
+
+                if (gameState === 'PLAYING' || gameState === 'EDIT_TESTING') {
+                    playBGM();
+                }
+            }
+        });
+
+        // 播放短暫音效
+        function playSound(type) {
+            if (!audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const now = audioCtx.currentTime;
+            
+            if (type === 'jump') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(450, now + 0.15);
+                
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } 
+            else if (type === 'explode') {
+                const bufferSize = audioCtx.sampleRate * 0.3;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+                
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(600, now);
+                filter.frequency.exponentialRampToValueAtTime(10, now + 0.3);
+                
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                noise.start(now);
+                noise.stop(now + 0.3);
+            }
+            else if (type === 'ring') {
+                const osc1 = audioCtx.createOscillator();
+                const osc2 = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc1.connect(gain);
+                osc2.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(600, now);
+                osc1.frequency.exponentialRampToValueAtTime(1200, now + 0.2);
+                
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(800, now);
+                osc2.frequency.exponentialRampToValueAtTime(1600, now + 0.2);
+                
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                
+                osc1.start(now);
+                osc2.start(now);
+                osc1.stop(now + 0.25);
+                osc2.stop(now + 0.25);
+            }
+            else if (type === 'portal') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.linearRampToValueAtTime(100, now + 0.3);
+                
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+            else if (type === 'complete') {
+                const freqs = [261.63, 329.63, 392.00, 523.25]; // C E G C
+                freqs.forEach((f, index) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + index * 0.08);
+                    
+                    gain.gain.setValueAtTime(0.12, now + index * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + index * 0.08 + 0.6);
+                    
+                    osc.start(now + index * 0.08);
+                    osc.stop(now + index * 0.08 + 0.6);
+                });
+            }
+        }
+
+        // 播放背景音樂 (支援自訂與內建合成器切換)
+        function playBGM() {
+            initAudio();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            stopBGM();
+
+            if (isUsingCustomAudio) {
+                customAudioPlayer.play().catch(e => console.log("播放被瀏覽器阻擋:", e));
+                return;
+            }
+
+            const tempo = currentMusicPreset.tempo;
+            const beatDuration = 60 / tempo;
+            
+            bgmNode = audioCtx.createGain();
+            bgmNode.gain.setValueAtTime(0.12, audioCtx.currentTime);
+            bgmNode.connect(audioCtx.destination);
+
+            let beatCount = 0;
+            const scheduledOscillators = [];
+
+            function scheduleNextBeats(startTime, duration) {
+                const now = audioCtx.currentTime;
+                for (let i = 0; i < 8; i++) {
+                    const noteTime = startTime + i * (duration / 2);
+                    if (noteTime < now) continue;
